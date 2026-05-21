@@ -85,6 +85,44 @@ def test_ask_profile_invokes_hermes_subprocess(mock_load_config, mock_run, tmp_p
     assert "skills,mcp-qmd" in command
 
 
+@patch.dict(
+    "os.environ",
+    {
+        "HERMES_KANBAN_TASK": "task-1",
+        "HERMES_KANBAN_RUN_ID": "42",
+        "HERMES_KANBAN_CLAIM_LOCK": "lock-1",
+        "HERMES_KANBAN_WORKSPACE": "/tmp/worker",
+        "HERMES_KANBAN_BOARD": "default",
+    },
+)
+@patch("tools.profile_delegation_tool.subprocess.run")
+@patch("tools.profile_delegation_tool._load_delegation_config")
+def test_ask_profile_does_not_inherit_worker_scoped_kanban_env(
+    mock_load_config, mock_run, tmp_path
+):
+    home = _profile_home(tmp_path)
+    mock_load_config.return_value = {
+        "profile_experts": {"architect": {"hermes_home": str(home)}}
+    }
+    mock_run.return_value = subprocess.CompletedProcess(
+        args=["hermes"],
+        returncode=0,
+        stdout="expert answer\n",
+        stderr="",
+    )
+
+    result = json.loads(ask_profile("architect", "Review this."))
+
+    assert result["status"] == "completed"
+    _, kwargs = mock_run.call_args
+    child_env = kwargs["env"]
+    assert "HERMES_KANBAN_TASK" not in child_env
+    assert "HERMES_KANBAN_RUN_ID" not in child_env
+    assert "HERMES_KANBAN_CLAIM_LOCK" not in child_env
+    assert "HERMES_KANBAN_WORKSPACE" not in child_env
+    assert child_env["HERMES_KANBAN_BOARD"] == "default"
+
+
 @patch("tools.profile_delegation_tool.subprocess.run")
 @patch("tools.profile_delegation_tool._load_delegation_config")
 def test_ask_profile_reports_timeout(mock_load_config, mock_run, tmp_path):

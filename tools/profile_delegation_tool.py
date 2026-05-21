@@ -22,6 +22,12 @@ from tools.registry import registry
 
 DEFAULT_PROFILE_TIMEOUT_SECONDS = 600
 DEFAULT_PROFILE_MAX_TIMEOUT_SECONDS = 1800
+WORKER_SCOPED_KANBAN_ENV = (
+    "HERMES_KANBAN_TASK",
+    "HERMES_KANBAN_RUN_ID",
+    "HERMES_KANBAN_CLAIM_LOCK",
+    "HERMES_KANBAN_WORKSPACE",
+)
 
 
 def _load_delegation_config() -> dict:
@@ -194,6 +200,8 @@ def ask_profile(
     repo_root = Path(__file__).resolve().parents[1]
 
     env = os.environ.copy()
+    for key in WORKER_SCOPED_KANBAN_ENV:
+        env.pop(key, None)
     env["HERMES_HOME"] = str(profile_home)
     env["HERMES_PROFILE_EXPERT_PROFILE"] = profile
     parent_home = os.environ.get("HERMES_HOME")
